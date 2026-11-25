@@ -2,6 +2,7 @@ import path from 'node:path';
 import { resolveDataDir } from './data-dir.js';
 import { jsonFile } from './store.js';
 import { sendTelegram, escapeHtml } from './telegram.js';
+import { createSitrepForwarder } from './sitrep-forward.js';
 
 /**
  * Lure-sensor events (from @dj_abstract/agent-lure sensors on fleet services).
@@ -12,6 +13,9 @@ import { sendTelegram, escapeHtml } from './telegram.js';
  *   - the kind comes from the lure name, so a sensor cannot relabel a crawl
  *     hit as an agent;
  *   - every string is cut to a fixed length and unknown fields are dropped.
+ *
+ * Correlation: instruction and bait hits are forwarded to sitrep when
+ * SITREP_URL / SITREP_KEY are set (see sitrep-forward.js).
  *
  * Alerting: the first instruction or bait hit from a source (ip + user agent)
  * on a site, per UTC day, goes to Telegram. Crawl hits (robots.txt Disallow)
@@ -49,6 +53,7 @@ export function createSensorStore({
   now = () => Date.now(),
   log = console,
   file = jsonFile(path.join(resolveDataDir(env), 'sensor-events.json'), log),
+  sitrep = createSitrepForwarder({ env, fetchImpl, log }),
 } = {}) {
   const saved = file.read() || {};
   const state = {
@@ -136,6 +141,8 @@ export function createSensorStore({
       });
     }
     alerting = alerting.then(persist);
+    // To sitrep for cross-site correlation, in the background like the alerts.
+    if (sitrep.enabled) alerting = alerting.then(() => sitrep.forward(accepted));
     return { accepted: accepted.length, rejected, alerts: toAlert.length };
   }
 
