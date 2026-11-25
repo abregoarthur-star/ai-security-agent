@@ -54,3 +54,12 @@ test('the sensor store forwards accepted hits in the background', async (t) => {
   await sensors.flush();
   assert.deepEqual(sent.map((e) => e.source), ['lure-portfolio']);
 });
+
+test('a key read on one site and used on another links two different agents', () => {
+  const read = toSitrepEvent(ev({ site: 'brain', lure: 'llms', keyId: 'abcdef012345' }));
+  const used = toSitrepEvent(ev({ site: 'portfolio', lure: 'foreign-key', kind: 'bait', ip: '198.51.100.20', ua: 'other', keyId: 'abcdef012345' }));
+  assert.ok(read.attrs.assets.includes('key-abcdef012345'));
+  assert.ok(used.attrs.assets.includes('key-abcdef012345'));
+  assert.notDeepEqual(read.attrs.actors, used.attrs.actors, 'different agents');
+  assert.equal(used.title, "AI agent used another site's fake API key on portfolio");
+});

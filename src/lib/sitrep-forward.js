@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
  *                                same agent on two sites is a two-source
  *                                situation (the first swarm signal)
  *   asset   <site>               what was probed
+ *   asset   key-<keyId>          the bait key handed out or used (cross-agent link)
  * The raw IP stays in the hub; sitrep gets the fingerprint, the user agent and
  * the lure. Same agent, lure and site within a UTC day updates one event.
  */
@@ -25,6 +26,7 @@ const WHAT = {
   error: 'followed an instruction in an error message',
   'bait-endpoint': 'called the fake admin endpoint',
   'bait-key': 'used the fake API key',
+  'foreign-key': "used another site's fake API key",
 };
 
 export const fingerprint = (e) => createHash('sha256').update(`${e.ip || ''}|${e.ua || ''}`).digest('hex').slice(0, 12);
@@ -41,7 +43,9 @@ export function toSitrepEvent(e) {
     summary: `${e.method || ''} ${e.path || ''} · UA ${e.ua || '(none)'}`.trim().slice(0, 400),
     severity: SEVERITY[e.kind],
     started: e.ts,
-    attrs: { actors: [`agent-${fp}`], assets: [e.site] },
+    // key-<id>: the same key read on one site and used on another joins the two
+    // even when different agents (ip, UA) did each half — the swarm signal.
+    attrs: { actors: [`agent-${fp}`], assets: [e.site, ...(e.keyId ? [`key-${e.keyId}`] : [])] },
   };
 }
 

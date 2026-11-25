@@ -31,6 +31,7 @@ export const LURE_KINDS = {
   error: 'instruction',
   'bait-endpoint': 'bait',
   'bait-key': 'bait',
+  'foreign-key': 'bait',
 };
 
 const WHERE = {
@@ -41,6 +42,7 @@ const WHERE = {
   error: 'an instruction in an error message',
   'bait-endpoint': 'the fake admin endpoint',
   'bait-key': 'the fake API key',
+  'foreign-key': "another site's fake API key (shared memory between agents)",
 };
 
 export const SENSOR_LIMITS = { perPost: 50, keep: 5000, keepDays: 30 };
@@ -86,6 +88,9 @@ export function createSensorStore({
       method: cut(raw.method, 10),
       path: cut(raw.path, 200),
       referer: cut(raw.referer, 200),
+      // Id of the bait key handed out (instruction hits) or used (bait-key,
+      // foreign-key): links a key read on one site to its use on another.
+      keyId: typeof raw.keyId === 'string' && /^[0-9a-f]{12}$/.test(raw.keyId) ? raw.keyId : null,
     };
   }
 
